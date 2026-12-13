@@ -43,6 +43,7 @@ button:focus-visible{outline:3px solid var(--cyan);outline-offset:2px}
 .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0}
 .row label{flex:1 1 200px;color:var(--mut);font-size:14px}
 input[type=range]{width:100%;accent-color:var(--lime);height:32px}
+label select{display:block;width:100%;margin-top:4px}
 select{font:16px Outfit,sans-serif;background:var(--card);color:var(--ink);border:2px solid var(--line);border-radius:12px;min-height:44px;padding:0 10px}
 .diag{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 12px;background:var(--card);border:2px solid var(--line);border-radius:16px;padding:12px;font-size:14px}
 .diag div{display:flex;justify-content:space-between;gap:8px}
@@ -92,7 +93,9 @@ video{display:block;width:100%;transform:scaleX(-1)}
   </div>
 
   <div id="gestOpts" class="row">
-    <label for="hold">Tempo segurando o gesto: <b id="holdV">1,0 s</b><input id="hold" type="range" min="0.4" max="2" step="0.1" value="1"></label>
+    <label for="hold">Tempo segurando o gesto: <b id="holdV">0,5 s</b><input id="hold" type="range" min="0.2" max="2" step="0.1" value="0.5"></label>
+    <label for="gAv">Gesto para avançar<select id="gAv"></select></label>
+    <label for="gVo">Gesto para voltar<select id="gVo"></select></label>
   </div>
   <div id="acenoOpts" class="row hide">
     <label for="sens">Sensibilidade do aceno: <b id="sensV">média</b><input id="sens" type="range" min="1" max="10" step="1" value="5"></label>
@@ -113,7 +116,7 @@ video{display:block;width:100%;transform:scaleX(-1)}
 
   <div class="cam hide" id="camBox"><video id="vid" playsinline muted></video></div>
 
-  <p class="help"><b>Gestos:</b> mão aberta parada ≈1 s avança, punho fechado parado ≈1 s volta. Depois de cada disparo, abaixe a mão antes do próximo.<br><b>Aceno:</b> passe a mão perto da câmera para avançar (só avança). É mais leve, mas qualquer movimento grande perto da tela também conta.</p>
+  <p class="help"><b>Gestos:</b> punho fechado parado ≈0,5 s avança, polegar para cima volta (dá para trocar acima). Depois de cada disparo, abaixe a mão antes do próximo.<br><b>Aceno:</b> passe a mão perto da câmera para avançar (só avança). É mais leve, mas qualquer movimento grande perto da tela também conta.</p>
 </main>
 
 <script type="module">
@@ -122,7 +125,9 @@ const $ = id => document.getElementById(id);
 const ST = ['Corrida 1 km','SkiErg 1000 m','Corrida 1 km','Sled push 50 m','Corrida 1 km','Sled pull 50 m','Corrida 1 km','Burpee broad jump 80 m','Corrida 1 km','Remo 1000 m','Corrida 1 km','Farmers carry 200 m','Corrida 1 km','Sandbag lunges 100 m','Corrida 1 km','Wall balls 100'];
 const RING = 326.7;
 let mode = 'gest', stream = null, recognizer = null, running = false, st = 0, nAv = 0, nVo = 0;
-let holdMs = 1000, sens = 5, lastFpsT = 0, frames = 0, wake = null;
+const GN = {Closed_Fist:'Punho',Open_Palm:'Mão aberta',Thumb_Up:'Polegar p/ cima',Victory:'Sinal de V',Pointing_Up:'Dedo p/ cima'};
+let gAv = 'Closed_Fist', gVo = 'Thumb_Up';
+let holdMs = 500, sens = 5, lastFpsT = 0, frames = 0, wake = null;
 let cur = null, curSince = 0, armed = true, noneSince = 0, coolUntil = 0;
 let prevPix = null, small = document.createElement('canvas'), sctx = small.getContext('2d', {willReadFrequently:true});
 small.width = 48; small.height = 36;
@@ -193,21 +198,21 @@ function loopGest(now){
     if(r.gestures?.length){ name=r.gestures[0][0].categoryName; conf=r.gestures[0][0].score; }
   }catch(e){}
   $('dConf').textContent = conf ? Math.round(conf*100)+'%' : '—';
-  const g = (name==='Open_Palm'&&conf>.6) ? 'open' : (name==='Closed_Fist'&&conf>.6) ? 'fist' : null;
+  const g = conf>.5 && (name===gAv||name===gVo) ? name : null;
   if(!g){
     if(!noneSince) noneSince=now;
     if(now-noneSince>300) armed=true;
     cur=null; setRing(0);
-    setG(name==='None'?'—':'?', armed ? 'mostre a mão aberta ou o punho' : 'abaixe a mão');
+    setG(name==='None'?'—':(GN[name]||'?'), armed ? 'mostre o gesto' : 'abaixe a mão');
     return;
   }
   noneSince=0;
   if(g!==cur){ cur=g; curSince=now; }
-  const label = g==='open'?'Aberta':'Punho', color = g==='open'?'var(--lime)':'var(--pink)';
+  const fwd = g===gAv, label = GN[g], color = fwd?'var(--lime)':'var(--pink)';
   if(!armed || now<coolUntil){ setG(label,'abaixe a mão para o próximo'); setRing(0,color); return; }
   const p=(now-curSince)/holdMs; setRing(p,color);
-  setG(label, g==='open'?'segure para avançar':'segure para voltar');
-  if(p>=1) fire(g==='open'?1:-1);
+  setG(label, fwd?'segure para avançar':'segure para voltar');
+  if(p>=1) fire(fwd?1:-1);
 }
 
 function loopAceno(now){
@@ -247,6 +252,10 @@ async function setMode(m){
 $('start').addEventListener('click', ()=>{ beep(660); startCam(); });
 $('mGest').addEventListener('click', ()=>setMode('gest'));
 $('mAceno').addEventListener('click', ()=>setMode('aceno'));
+for(const id of ['gAv','gVo']){ $(id).innerHTML=Object.entries(GN).map(([k,v])=>`<option value="${k}">${v}</option>`).join(''); }
+$('gAv').value=gAv; $('gVo').value=gVo;
+$('gAv').addEventListener('change',e=>{ gAv=e.target.value; if(gAv===gVo){ gVo=Object.keys(GN).find(k=>k!==gAv); $('gVo').value=gVo; } cur=null; });
+$('gVo').addEventListener('change',e=>{ gVo=e.target.value; if(gAv===gVo){ gAv=Object.keys(GN).find(k=>k!==gVo); $('gAv').value=gAv; } cur=null; });
 $('hold').addEventListener('input', e=>{ holdMs=e.target.value*1000; $('holdV').textContent=String(e.target.value).replace('.',',')+' s'; });
 $('sens').addEventListener('input', e=>{ sens=+e.target.value; $('sensV').textContent= sens<=3?'baixa':sens<=7?'média':'alta'; });
 $('reset').addEventListener('click', ()=>{ nAv=nVo=0; st=0; $('nAv').textContent=0; $('nVo').textContent=0; showSt(); });
