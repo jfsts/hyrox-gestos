@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Teste de gestos Hyrox</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Outfit:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#07070d;--card:#12121c;--line:#262636;--ink:#f2f2f7;--mut:#9a9ab0;--lime:#c6ff00;--cyan:#00e5ff;--pink:#ff2d95;--purple:#a855f7}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Outfit,system-ui,sans-serif;overflow-x:clip}
+main{max-width:720px;margin:0 auto;padding:16px 16px 40px}
+h1{font:400 34px/1.05 Anton,Impact,sans-serif;margin:4px 0 2px;letter-spacing:.5px}
+h1 b{color:var(--lime);font-weight:400}
+.sub{color:var(--mut);margin:0 0 14px;font-size:15px}
+.modes{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px}
+button{font:600 16px Outfit,sans-serif;min-height:48px;border-radius:14px;border:2px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer;padding:8px 14px}
+button:focus-visible{outline:3px solid var(--cyan);outline-offset:2px}
+.modes button[aria-pressed=true]{border-color:var(--lime);color:var(--lime);box-shadow:0 0 16px #c6ff0040}
+#start{width:100%;background:var(--lime);color:#0b0b10;border:0;font-size:20px;font-weight:800;min-height:60px;margin-bottom:14px}
+.stage{position:relative;background:var(--card);border:2px solid var(--line);border-radius:22px;padding:18px;text-align:center;overflow:hidden}
+.station{color:var(--mut);font-size:14px}
+#stName{font:400 40px/1.05 Anton,sans-serif;color:var(--cyan);margin:2px 0 10px;text-shadow:0 0 18px #00e5ff55}
+.ringwrap{position:relative;width:min(62vw,260px);aspect-ratio:1;margin:0 auto}
+.ringwrap svg{width:100%;height:100%;transform:rotate(-90deg)}
+.ringwrap circle{fill:none;stroke-width:12}
+#ringBg{stroke:var(--line)}
+#ring{stroke:var(--lime);stroke-linecap:round;transition:stroke .15s}
+.ringtxt{position:absolute;inset:0;display:grid;place-content:center;padding:18%}
+#gesto{font:400 44px/1 Anton,sans-serif;text-transform:uppercase}
+#gestoSub{color:var(--mut);font-size:14px;margin-top:6px}
+#flash{position:absolute;inset:0;pointer-events:none;opacity:0;transition:opacity .4s}
+.counts{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:14px 0}
+.cnt{background:var(--card);border:2px solid var(--line);border-radius:18px;padding:12px;text-align:center}
+.cnt span{display:block;font:400 54px/1 Anton,sans-serif}
+.cnt small{color:var(--mut);font-size:14px}
+#nAv{color:var(--lime)}#nVo{color:var(--pink)}
+.meter{height:14px;background:var(--line);border-radius:8px;overflow:hidden;margin:10px 0 4px;position:relative}
+#mBar{height:100%;width:0;background:var(--cyan)}
+#mTh{position:absolute;top:-3px;bottom:-3px;width:3px;background:var(--pink)}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0}
+.row label{flex:1 1 200px;color:var(--mut);font-size:14px}
+input[type=range]{width:100%;accent-color:var(--lime);height:32px}
+select{font:16px Outfit,sans-serif;background:var(--card);color:var(--ink);border:2px solid var(--line);border-radius:12px;min-height:44px;padding:0 10px}
+.diag{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 12px;background:var(--card);border:2px solid var(--line);border-radius:16px;padding:12px;font-size:14px}
+.diag div{display:flex;justify-content:space-between;gap:8px}
+.diag b{color:var(--cyan);font-weight:600;text-align:end}
+.ok{color:var(--lime)!important}.bad{color:var(--pink)!important}
+#err{display:none;background:#2a0a19;border:2px solid var(--pink);border-radius:16px;padding:14px;margin-bottom:14px}
+#err h2{font:400 24px Anton,sans-serif;color:var(--pink);margin:0 0 6px}
+#err p{margin:4px 0;font-size:15px}
+.cam{position:relative;margin-top:12px;border-radius:16px;overflow:hidden;border:2px solid var(--line);background:#000}
+video{display:block;width:100%;transform:scaleX(-1)}
+.help{color:var(--mut);font-size:14px;margin-top:14px}
+.help b{color:var(--ink)}
+.hide{display:none!important}
+@media(prefers-reduced-motion:reduce){#ring,#flash{transition:none}}
+</style>
+</head>
+<body>
+<main>
+  <h1>Teste de <b>gestos</b></h1>
+  <p class="sub">Celular no suporte, câmera da frente virada para você. Nada aqui é salvo ou enviado.</p>
+
+  <div id="err" role="alert"><h2>A câmera não abriu</h2><p id="errMsg"></p></div>
+
+  <div class="modes" role="group" aria-label="Modo">
+    <button id="mGest" aria-pressed="true">✋ Gestos</button>
+    <button id="mAceno" aria-pressed="false">👋 Aceno</button>
+  </div>
+  <button id="start">Ligar câmera</button>
+
+  <section class="stage" aria-live="polite">
+    <div id="flash"></div>
+    <div class="station">Estação <span id="stIdx">1</span> de <span id="stTot"></span></div>
+    <div id="stName">Corrida 1 km</div>
+    <div class="ringwrap">
+      <svg viewBox="0 0 120 120"><circle id="ringBg" cx="60" cy="60" r="52"/><circle id="ring" cx="60" cy="60" r="52" stroke-dasharray="326.7" stroke-dashoffset="326.7"/></svg>
+      <div class="ringtxt"><div id="gesto">—</div><div id="gestoSub">câmera desligada</div></div>
+    </div>
+    <div id="acenoBox" class="hide">
+      <div class="meter"><div id="mBar"></div><div id="mTh"></div></div>
+      <small class="station">Movimento na frente da câmera (a linha rosa é o ponto de disparo)</small>
+    </div>
+  </section>
+
+  <div class="counts">
+    <div class="cnt"><span id="nAv">0</span><small>avanços</small></div>
+    <div class="cnt"><span id="nVo">0</span><small>voltas</small></div>
+  </div>
+
+  <div id="gestOpts" class="row">
+    <label for="hold">Tempo segurando o gesto: <b id="holdV">1,0 s</b><input id="hold" type="range" min="0.4" max="2" step="0.1" value="1"></label>
+  </div>
+  <div id="acenoOpts" class="row hide">
+    <label for="sens">Sensibilidade do aceno: <b id="sensV">média</b><input id="sens" type="range" min="1" max="10" step="1" value="5"></label>
+  </div>
+  <div class="row">
+    <button id="reset" style="flex:1">Zerar contadores</button>
+    <button id="toggleCam" style="flex:1">Mostrar câmera</button>
+  </div>
+
+  <div class="diag">
+    <div>Câmera <b id="dCam">desligada</b></div>
+    <div>Quadros/s <b id="dFps">—</b></div>
+    <div>Modelo <b id="dModel">—</b></div>
+    <div>Resolução <b id="dRes">—</b></div>
+    <div>Tela acesa <b id="dWake">—</b></div>
+    <div>Confiança <b id="dConf">—</b></div>
+  </div>
+
+  <div class="cam hide" id="camBox"><video id="vid" playsinline muted></video></div>
+
+  <p class="help"><b>Gestos:</b> mão aberta parada ≈1 s avança, punho fechado parado ≈1 s volta. Depois de cada disparo, abaixe a mão antes do próximo.<br><b>Aceno:</b> passe a mão perto da câmera para avançar (só avança). É mais leve, mas qualquer movimento grande perto da tela também conta.</p>
+</main>
+
+<script type="module">
+{
+const $ = id => document.getElementById(id);
+const ST = ['Corrida 1 km','SkiErg 1000 m','Corrida 1 km','Sled push 50 m','Corrida 1 km','Sled pull 50 m','Corrida 1 km','Burpee broad jump 80 m','Corrida 1 km','Remo 1000 m','Corrida 1 km','Farmers carry 200 m','Corrida 1 km','Sandbag lunges 100 m','Corrida 1 km','Wall balls 100'];
+const RING = 326.7;
+let mode = 'gest', stream = null, recognizer = null, running = false, st = 0, nAv = 0, nVo = 0;
+let holdMs = 1000, sens = 5, lastFpsT = 0, frames = 0, wake = null;
+let cur = null, curSince = 0, armed = true, noneSince = 0, coolUntil = 0;
+let prevPix = null, small = document.createElement('canvas'), sctx = small.getContext('2d', {willReadFrequently:true});
+small.width = 48; small.height = 36;
+let audio = null;
+
+$('stTot').textContent = ST.length;
+const showSt = () => { $('stIdx').textContent = st + 1; $('stName').textContent = ST[st]; };
+
+function beep(f){ try{ audio ??= new (window.AudioContext||window.webkitAudioContext)(); const o=audio.createOscillator(), g=audio.createGain(); o.frequency.value=f; g.gain.setValueAtTime(.25,audio.currentTime); g.gain.exponentialRampToValueAtTime(.001,audio.currentTime+.25); o.connect(g).connect(audio.destination); o.start(); o.stop(audio.currentTime+.26);}catch(e){} }
+function flash(c){ const f=$('flash'); f.style.transition='none'; f.style.background=c; f.style.opacity=.35; requestAnimationFrame(()=>{f.style.transition=''; f.style.opacity=0;}); }
+
+function fire(dir){
+  if(dir>0){ nAv++; st=Math.min(ST.length-1,st+1); beep(880); flash('var(--lime)'); }
+  else { nVo++; st=Math.max(0,st-1); beep(440); flash('var(--pink)'); }
+  try{ navigator.vibrate && navigator.vibrate(dir>0?80:[60,60,60]); }catch(e){}
+  $('nAv').textContent=nAv; $('nVo').textContent=nVo; showSt();
+  armed=false; coolUntil=performance.now()+700; setRing(0);
+}
+function setRing(p,color){ $('ring').style.strokeDashoffset = RING*(1-Math.max(0,Math.min(1,p))); if(color) $('ring').style.stroke=color; }
+function setG(t,s){ $('gesto').textContent=t; $('gestoSub').textContent=s; }
+
+function showErr(msg){ $('err').style.display='block'; $('errMsg').textContent=msg; $('dCam').textContent='bloqueada'; $('dCam').className='bad'; setG('—','câmera desligada'); }
+
+async function startCam(){
+  $('err').style.display='none';
+  if(!window.isSecureContext){ showErr('Esta página precisa ser aberta por um endereço https:// para usar a câmera.'); return; }
+  if(!navigator.mediaDevices?.getUserMedia){ showErr('Este navegador não oferece acesso à câmera aqui. Se a página está aberta dentro de outro app ou de outra página, abra o endereço direto no Chrome ou no Safari.'); return; }
+  try{
+    stream = await navigator.mediaDevices.getUserMedia({video:{facingMode:'user',width:{ideal:640},height:{ideal:480}},audio:false});
+  }catch(e){
+    const n=e.name||'';
+    showErr(n==='NotAllowedError'||n==='SecurityError' ? 'O acesso à câmera foi negado ou bloqueado. Libere a câmera para este site nas permissões do navegador e toque em Ligar câmera de novo. Se a página está dentro de outro app ou página, abra o endereço direto no navegador.'
+      : n==='NotFoundError' ? 'Nenhuma câmera foi encontrada neste aparelho.'
+      : n==='NotReadableError' ? 'A câmera está sendo usada por outro app. Feche o outro app e tente de novo.'
+      : 'Erro ao abrir a câmera: '+(n||e.message||'desconhecido'));
+    return;
+  }
+  const v=$('vid'); v.srcObject=stream; await v.play().catch(()=>{});
+  $('dCam').textContent='aberta'; $('dCam').className='ok';
+  const s=stream.getVideoTracks()[0].getSettings(); $('dRes').textContent=(s.width||v.videoWidth)+'×'+(s.height||v.videoHeight);
+  $('start').textContent='Câmera ligada'; $('start').disabled=true; $('start').style.opacity=.6;
+  try{ wake = await navigator.wakeLock.request('screen'); $('dWake').textContent='sim'; $('dWake').className='ok'; }catch(e){ $('dWake').textContent='não'; $('dWake').className='bad'; }
+  if(mode==='gest') await loadModel();
+  running=true; requestAnimationFrame(loop);
+}
+
+async function loadModel(){
+  if(recognizer) return;
+  $('dModel').textContent='carregando…'; setG('…','carregando reconhecimento');
+  try{
+    const {GestureRecognizer, FilesetResolver} = await import('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs');
+    const fs = await FilesetResolver.forVisionTasks('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm');
+    const opts = d => ({baseOptions:{modelAssetPath:'https://storage.googleapis.com/mediapipe-models/gesture_recognizer/gesture_recognizer/float16/1/gesture_recognizer.task',delegate:d},runningMode:'VIDEO',numHands:1});
+    try{ recognizer = await GestureRecognizer.createFromOptions(fs, opts('GPU')); $('dModel').textContent='pronto (GPU)'; }
+    catch(e){ recognizer = await GestureRecognizer.createFromOptions(fs, opts('CPU')); $('dModel').textContent='pronto (CPU)'; }
+    $('dModel').className='ok'; setG('—','mostre a mão');
+  }catch(e){
+    $('dModel').textContent='falhou'; $('dModel').className='bad';
+    setG('!','o reconhecimento não carregou. Teste o modo Aceno.');
+  }
+}
+
+function loopGest(now){
+  const v=$('vid');
+  let name='None', conf=0;
+  try{
+    const r = recognizer.recognizeForVideo(v, now);
+    if(r.gestures?.length){ name=r.gestures[0][0].categoryName; conf=r.gestures[0][0].score; }
+  }catch(e){}
+  $('dConf').textContent = conf ? Math.round(conf*100)+'%' : '—';
+  const g = (name==='Open_Palm'&&conf>.6) ? 'open' : (name==='Closed_Fist'&&conf>.6) ? 'fist' : null;
+  if(!g){
+    if(!noneSince) noneSince=now;
+    if(now-noneSince>300) armed=true;
+    cur=null; setRing(0);
+    setG(name==='None'?'—':'?', armed ? 'mostre a mão aberta ou o punho' : 'abaixe a mão');
+    return;
+  }
+  noneSince=0;
+  if(g!==cur){ cur=g; curSince=now; }
+  const label = g==='open'?'Aberta':'Punho', color = g==='open'?'var(--lime)':'var(--pink)';
+  if(!armed || now<coolUntil){ setG(label,'abaixe a mão para o próximo'); setRing(0,color); return; }
+  const p=(now-curSince)/holdMs; setRing(p,color);
+  setG(label, g==='open'?'segure para avançar':'segure para voltar');
+  if(p>=1) fire(g==='open'?1:-1);
+}
+
+function loopAceno(now){
+  const v=$('vid'); if(!v.videoWidth) return;
+  sctx.drawImage(v,0,0,48,36);
+  const d=sctx.getImageData(0,0,48,36).data, n=48*36, cur=new Uint8Array(n);
+  let changed=0;
+  for(let i=0;i<n;i++){ const y=(d[i*4]*77+d[i*4+1]*150+d[i*4+2]*29)>>8; cur[i]=y; if(prevPix&&Math.abs(y-prevPix[i])>28) changed++; }
+  prevPix=cur;
+  const ratio=changed/n, th=0.6-sens*0.05;   // sens 1 → 55%, 10 → 10%
+  $('mBar').style.width=Math.min(100,ratio/0.6*100)+'%';
+  $('mTh').style.left=(th/0.6*100)+'%';
+  $('dConf').textContent=Math.round(ratio*100)+'% mov.';
+  if(now<coolUntil){ setG('OK','espere um instante'); return; }
+  armed=true;
+  setG(ratio>th*0.5?'Mexendo':'—','passe a mão perto da câmera');
+  if(ratio>th){ fire(1); coolUntil=now+2000; }
+}
+
+function loop(now){
+  if(!running) return;
+  frames++;
+  if(now-lastFpsT>1000){ $('dFps').textContent=Math.round(frames*1000/(now-lastFpsT)); frames=0; lastFpsT=now; }
+  if(mode==='gest'){ if(recognizer) loopGest(now); } else loopAceno(now);
+  requestAnimationFrame(loop);
+}
+
+async function setMode(m){
+  mode=m; $('mGest').setAttribute('aria-pressed',m==='gest'); $('mAceno').setAttribute('aria-pressed',m==='aceno');
+  $('gestOpts').classList.toggle('hide',m!=='gest'); $('acenoOpts').classList.toggle('hide',m!=='aceno'); $('acenoBox').classList.toggle('hide',m!=='aceno');
+  cur=null; armed=true; prevPix=null; setRing(0);
+  if(m==='aceno'){ $('dModel').textContent='não usa'; $('dModel').className=''; }
+  if(m==='gest' && stream){ if(recognizer){ $('dModel').textContent='pronto'; $('dModel').className='ok'; } else await loadModel(); }
+  if(!stream) setG('—','câmera desligada');
+}
+
+$('start').addEventListener('click', ()=>{ beep(660); startCam(); });
+$('mGest').addEventListener('click', ()=>setMode('gest'));
+$('mAceno').addEventListener('click', ()=>setMode('aceno'));
+$('hold').addEventListener('input', e=>{ holdMs=e.target.value*1000; $('holdV').textContent=String(e.target.value).replace('.',',')+' s'; });
+$('sens').addEventListener('input', e=>{ sens=+e.target.value; $('sensV').textContent= sens<=3?'baixa':sens<=7?'média':'alta'; });
+$('reset').addEventListener('click', ()=>{ nAv=nVo=0; st=0; $('nAv').textContent=0; $('nVo').textContent=0; showSt(); });
+$('toggleCam').addEventListener('click', e=>{ const h=$('camBox').classList.toggle('hide'); e.target.textContent=h?'Mostrar câmera':'Esconder câmera'; });
+document.addEventListener('visibilitychange', async ()=>{ if(document.visibilityState==='visible' && stream && (!wake || wake.released)){ try{ wake=await navigator.wakeLock.request('screen'); }catch(e){} } });
+showSt();
+}
+</script>
+</body>
+</html>
